@@ -100,7 +100,8 @@ async function createIcaIssuerResponseVerifier(): Promise<ResponseSignatureVerif
       }
 
       try {
-        const spki = spkiFromCertificateDer(leafDer);
+        // Buffer: TS lib.dom BufferSource nepřijímá Uint8Array<ArrayBufferLike>
+        const spki = Buffer.from(spkiFromCertificateDer(leafDer));
         const publicKey = await crypto.subtle.importKey(
           "spki",
           spki,
@@ -111,8 +112,8 @@ async function createIcaIssuerResponseVerifier(): Promise<ResponseSignatureVerif
         return crypto.subtle.verify(
           "RSASSA-PKCS1-v1_5",
           publicKey,
-          signature.signatureValue,
-          signature.signedInfoCanonical
+          Buffer.from(signature.signatureValue),
+          Buffer.from(signature.signedInfoCanonical)
         );
       } catch {
         return false;
