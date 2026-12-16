@@ -82,31 +82,48 @@ export function EetSettingsForm({
       <form action={configAction} className="space-y-4 rounded-lg border border-border p-4">
         <CsrfField token={csrf} />
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">ID provozovny</span>
+          <span className="font-medium">Číslo evidenční jednotky</span>
           <input
             name="eetPremiseId"
             defaultValue={settings.eetPremiseId}
             className={fieldClass}
             inputMode="numeric"
+            placeholder="21"
             required
           />
+          <span className="block text-xs text-muted-foreground">
+            Najdeš v DIS+ u evidenční jednotky (provozovny). Do zprávy jde jako{" "}
+            <span className="font-mono">id_jednotky</span>.
+          </span>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">ID pokladny</span>
+          <span className="font-medium">Označení pokladního zařízení</span>
           <input
             name="eetRegisterId"
             defaultValue={settings.eetRegisterId}
             className={fieldClass}
+            placeholder="CVAKNITO"
             required
           />
+          <span className="block text-xs text-muted-foreground">
+            Zvolíš sám (1–20 znaků) — na portálu FS se nehledá. Musí být unikátní
+            v rámci evidenční jednotky (
+            <span className="font-mono">id_pokl</span>).
+          </span>
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             name="eetPlayground"
             defaultChecked={settings.eetPlayground}
+            className="mt-0.5"
           />
-          Playground (testovací prostředí)
+          <span>
+            Playground (testovací prostředí)
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Testovací POK není platná evidence tržby. Pro ostrý provoz vypni.
+            </span>
+          </span>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input

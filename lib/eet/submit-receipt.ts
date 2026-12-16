@@ -15,7 +15,10 @@ import {
   receiptNumberToPoradCis,
 } from "@/lib/eet/format-receipt";
 import { loadSignerFromP12 } from "@/lib/eet/load-signer";
-import { getPlaygroundResponseVerifier } from "@/lib/eet/response-verifier";
+import {
+  EET_PRODUCTION_ENDPOINT,
+  getEetResponseVerifier,
+} from "@/lib/eet/response-verifier";
 import { formatEetError, formatEetRejected } from "@/lib/eet/errors";
 import type { EetSettings } from "@/lib/eet/settings-schema";
 
@@ -64,16 +67,12 @@ export async function submitReceiptToEet(
   if (!cfg) {
     return {
       ok: false,
-      error: "Doplňte provozovnu, pokladnu a certifikát v Nastavení EET.",
+      error:
+        "Doplňte číslo evidenční jednotky, označení pokladny a certifikát v Nastavení EET.",
     };
   }
 
-  if (!settings.eetPlayground) {
-    return {
-      ok: false,
-      error: "Produkční EET endpoint zatím není v aplikaci nastaven.",
-    };
-  }
+  const usePlayground = settings.eetPlayground !== false;
 
   const priorOk = await prisma.eetRecord.findFirst({
     where: { tenantId, receiptId, status: "accepted", kind: storno ? "storno" : "sale" },
@@ -123,13 +122,15 @@ export async function submitReceiptToEet(
 
   let responseVerifier;
   try {
-    responseVerifier = await getPlaygroundResponseVerifier();
+    responseVerifier = await getEetResponseVerifier(usePlayground);
   } catch (e) {
     return { ok: false, error: formatEetError(e) };
   }
 
   const client = createEetClient({
-    endpoint: EetEndpoint.playground,
+    endpoint: usePlayground
+      ? EetEndpoint.playground
+      : EET_PRODUCTION_ENDPOINT,
     signer,
     responseSignatureVerifier: responseVerifier,
     timeoutMs: 45_000,

@@ -1,27 +1,161 @@
 import { readFile } from "node:fs/promises";
-import { createCryptoKeyResponseSignatureVerifier } from "@finitoapp/eet-client";
+import { X509Certificate, createPublicKey } from "node:crypto";
+import path from "node:path";
+import {
+  createCryptoKeyResponseSignatureVerifier,
+} from "@finitoapp/eet-client";
 import type { ResponseSignatureVerifier } from "@finitoapp/eet-client";
 
-let cachedPlaygroundVerifier: ResponseSignatureVerifier | null = null;
+/** Oficiální produkční SOAP endpoint EET 2.0 (GFŘ). */
+export const EET_PRODUCTION_ENDPOINT =
+  "https://trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4";
 
-async function loadPlaygroundResponseCertDer(): Promise<Uint8Array> {
-  const b64 = process.env.EET_PLAYGROUND_RESPONSE_CERT_B64?.trim();
+/** GFŘ organizationIdentifier v podpisu odpovědi (PG i produkce). */
+const GFR_ORG_ID = "NTRCZ-72080043";
+
+/**
+ * I.CA Public CA/RSA 06/2022 — vydavatel podpisových certifikátů odpovědí EET
+ * (SHA-256 DER: df5baf6d…07a94de). Zdroj: http://s.ica.cz/pca22_rsa.cer
+ */
+const ICA_PUBLIC_CA_RSA_06_2022_PATH = path.join(
+  process.cwd(),
+  "lib",
+  "eet",
+  "certs",
+  "ica-public-ca-rsa-06-2022.cer"
+);
+
+let cachedIcaCaDer: Uint8Array | null = null;
+let cachedPlaygroundVerifier: ResponseSignatureVerifier | null = null;
+let cachedProductionVerifier: ResponseSignatureVerifier | null = null;
+let cachedIcaIssuerVerifier: ResponseSignatureVerifier | null = null;
+
+async function loadIcaPublicCaDer(): Promise<Uint8Array> {
+  if (cachedIcaCaDer) return cachedIcaCaDer;
+  const buf = await readFile(ICA_PUBLIC_CA_RSA_06_2022_PATH);
+  cachedIcaCaDer = new Uint8Array(buf);
+  return cachedIcaCaDer;
+}
+
+async function loadOptionalLeafCertDer(options: {
+  b64Env: string;
+  pathEnv: string;
+}): Promise<Uint8Array | null> {
+  const b64 = process.env[options.b64Env]?.trim();
   if (b64) {
     return Uint8Array.from(Buffer.from(b64, "base64"));
   }
-  const filePath = process.env.EET_PLAYGROUND_RESPONSE_CERT_PATH?.trim();
+  const filePath = process.env[options.pathEnv]?.trim();
   if (filePath) {
     const buf = await readFile(filePath);
     return new Uint8Array(buf);
   }
-  throw new Error(
-    "Chybí certifikát pro ověření odpovědi playground EET. Nastavte v Coolify proměnnou EET_PLAYGROUND_RESPONSE_CERT_B64 (DER, base64) nebo EET_PLAYGROUND_RESPONSE_CERT_PATH."
-  );
+  return null;
+}
+
+function spkiFromCertificateDer(der: Uint8Array): Uint8Array {
+  const cert = new X509Certificate(Buffer.from(der));
+  const key = createPublicKey(cert.publicKey);
+  return new Uint8Array(key.export({ type: "spki", format: "der" }));
+}
+
+/**
+ * Důvěra podle ADR-002: leaf z odpovědi musí být vydaný pinovanou I.CA,
+ * platný, s organizationIdentifier GFŘ, a SignedInfo ověřený klíčem leafu.
+ */
+async function createIcaIssuerResponseVerifier(): Promise<ResponseSignatureVerifier> {
+  if (cachedIcaIssuerVerifier) return cachedIcaIssuerVerifier;
+
+  const caDer = await loadIcaPublicCaDer();
+  const caCert = new X509Certificate(Buffer.from(caDer));
+
+  cachedIcaIssuerVerifier = {
+    verify: async ({ signature }) => {
+      const leafDer = signature.certificates[0];
+      if (leafDer === undefined) return false;
+
+      let leaf: X509Certificate;
+      try {
+        leaf = new X509Certificate(Buffer.from(leafDer));
+      } catch {
+        return false;
+      }
+
+      const now = Date.now();
+      if (
+        now < Date.parse(leaf.validFrom) ||
+        now > Date.parse(leaf.validTo)
+      ) {
+        return false;
+      }
+
+      if (!leaf.subject.includes(GFR_ORG_ID)) {
+        return false;
+      }
+
+      try {
+        if (!leaf.verify(caCert.publicKey)) return false;
+      } catch {
+        return false;
+      }
+
+      try {
+        const spki = spkiFromCertificateDer(leafDer);
+        const publicKey = await crypto.subtle.importKey(
+          "spki",
+          spki,
+          { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+          false,
+          ["verify"]
+        );
+        return crypto.subtle.verify(
+          "RSASSA-PKCS1-v1_5",
+          publicKey,
+          signature.signatureValue,
+          signature.signedInfoCanonical
+        );
+      } catch {
+        return false;
+      }
+    },
+  };
+
+  return cachedIcaIssuerVerifier;
+}
+
+function createLeafPinVerifier(leafDer: Uint8Array): ResponseSignatureVerifier {
+  const spki = spkiFromCertificateDer(leafDer);
+  return createCryptoKeyResponseSignatureVerifier(spki, leafDer);
 }
 
 export async function getPlaygroundResponseVerifier(): Promise<ResponseSignatureVerifier> {
   if (cachedPlaygroundVerifier) return cachedPlaygroundVerifier;
-  const der = await loadPlaygroundResponseCertDer();
-  cachedPlaygroundVerifier = createCryptoKeyResponseSignatureVerifier(der, der);
+  const leaf = await loadOptionalLeafCertDer({
+    b64Env: "EET_PLAYGROUND_RESPONSE_CERT_B64",
+    pathEnv: "EET_PLAYGROUND_RESPONSE_CERT_PATH",
+  });
+  cachedPlaygroundVerifier = leaf
+    ? createLeafPinVerifier(leaf)
+    : await createIcaIssuerResponseVerifier();
   return cachedPlaygroundVerifier;
+}
+
+export async function getProductionResponseVerifier(): Promise<ResponseSignatureVerifier> {
+  if (cachedProductionVerifier) return cachedProductionVerifier;
+  const leaf = await loadOptionalLeafCertDer({
+    b64Env: "EET_PRODUCTION_RESPONSE_CERT_B64",
+    pathEnv: "EET_PRODUCTION_RESPONSE_CERT_PATH",
+  });
+  cachedProductionVerifier = leaf
+    ? createLeafPinVerifier(leaf)
+    : await createIcaIssuerResponseVerifier();
+  return cachedProductionVerifier;
+}
+
+export async function getEetResponseVerifier(
+  playground: boolean
+): Promise<ResponseSignatureVerifier> {
+  return playground
+    ? getPlaygroundResponseVerifier()
+    : getProductionResponseVerifier();
 }

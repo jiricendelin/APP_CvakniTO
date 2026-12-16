@@ -1,6 +1,6 @@
 # CvakniTO — HANDOFF (stav MVP)
 
-**Verze aplikace:** `1.28` (`lib/version.ts`)  
+**Verze aplikace:** `1.38` (`lib/version.ts`)  
 **Repo:** `https://github.com/jiricendelin/APP_CvakniTO`  
 **Produkce:** `https://cvaknito.cendelin.cz`  
 **Zdroj řezů:** `source/rezy.md` · **Zadání:** `source/zadani.md`
@@ -68,7 +68,8 @@ Kromě už nastavených (`DATABASE_URL`, `SESSION_SECRET`, SMTP v DB, …):
 |----------|------|
 | `BANK_INGEST_TOKEN` | Bearer pro `POST /api/bank/ingest` (n8n / FIO) |
 | `EET_DATA_DIR` | Např. `/data/eet` — uložiště `.p12` mimo webroot |
-| `EET_PLAYGROUND_RESPONSE_CERT_B64` | DER certifikát pro **ověření podpisu odpovědi** playground EET (base64). Bez něj odeslání na playground skončí chybou podpisu odpovědi. Alternativa: `EET_PLAYGROUND_RESPONSE_CERT_PATH` (cesta k souboru v kontejneru). |
+| `EET_PLAYGROUND_RESPONSE_CERT_B64` | **Volitelné.** Přísný pin leaf certifikátu odpovědi playgroundu (DER base64). Bez něj aplikace ověřuje přes vydavatele I.CA Public CA/RSA 06/2022 (`lib/eet/certs/…`). Alternativa: `EET_PLAYGROUND_RESPONSE_CERT_PATH`. |
+| `EET_PRODUCTION_RESPONSE_CERT_B64` | **Volitelné.** Stejný pin pro produkční leaf. Bez něj stejná I.CA důvěra. Alternativa: `EET_PRODUCTION_RESPONSE_CERT_PATH`. |
 
 ### 2. Coolify — volume EET
 
@@ -92,12 +93,21 @@ Ověření: v logu kontejneru „DB schema OK“, nebo ručně v Postgres.
 - Payload: stejný koncept jako WTime (`tenantId`, `moveId`, `variableSymbol`, `amountCents`, …).
 - Dedup podle `[tenantId, moveId]`.
 
-### 5. EET Playground (R21–R22)
+### 5. EET 2.0 (R21–R22)
 
-1. Nastavení → **EET 2.0** — nahrát playground `.p12` + heslo, ID provozovny a pokladny.
-2. Nastavit certifikát odpovědi (env výše).
+Terminologie v UI odpovídá specifikaci FS:
+
+| Pole v nastavení | XML | Odkud |
+|------------------|-----|--------|
+| Číslo evidenční jednotky | `id_jednotky` | DIS+ u evidenční jednotky (provozovny) |
+| Označení pokladního zařízení | `id_pokl` | zvolíš sám (1–20 znaků), na portálu FS není |
+| EIC | `eic_popl` | z CN nahraného `.p12` |
+
+1. Nastavení → **EET 2.0** — nahrát `.p12` + heslo, číslo evidenční jednotky a označení pokladny.
+2. Ověření podpisu odpovědi: výchozí přes I.CA (soubor v image); env pin leafu jen volitelně.
 3. V detailu účtenky **Odeslat do EET**, případně zapnout **automaticky po zaplacení**.
-4. **Produkční EET endpoint** v aplikaci zatím není — jen playground (`eetPlayground` v nastavení).
+4. **Playground** (výchozí): `https://pg.trzbyeet.gov.cz/…` — testovací POK není platná evidence.
+5. **Produkce** (vypnout Playground v nastavení): `https://trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4` + produkční pokladní `.p12`.
 
 ### 6. Fyzický tisk (R6 / R15)
 

@@ -17,14 +17,17 @@ export type EetSettings = z.infer<typeof eetSettingsSchema>;
 export const eetConfigFormSchema = z.object({
   eetPremiseId: z
     .string()
-    .regex(/^[1-9][0-9]{0,8}$/, "ID provozovny: 1–999999999"),
+    .regex(
+      /^[1-9][0-9]{0,8}$/,
+      "Číslo evidenční jednotky: 1–999999999 (id_jednotky)"
+    ),
   eetRegisterId: z
     .string()
-    .min(1, "Vyplňte ID pokladny")
+    .min(1, "Vyplňte označení pokladního zařízení")
     .max(20)
     .regex(
       /^[0-9a-zA-Z.,:;/#\-_ ]{1,20}$/,
-      "ID pokladny: max. 20 znaků (povolené znaky dle EET)"
+      "Označení pokladny: max. 20 znaků (povolené znaky dle EET)"
     ),
   eetPlayground: z.boolean(),
   eetAutoSend: z.boolean(),
