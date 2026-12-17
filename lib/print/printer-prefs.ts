@@ -1,19 +1,29 @@
 export type QrPrintMode = "qr-native" | "qr-raster";
 export type FlowControlMode = "none" | "hardware";
+/** Velikost textu v rasteru účtenky / testu (58 mm ≈ 384 px). */
+export type ReceiptFontSizePx = 24 | 28 | 32 | 36 | 40;
+
+const RECEIPT_FONT_SIZES: ReceiptFontSizePx[] = [24, 28, 32, 36, 40];
 /** webserial = Chrome Web Serial; rawbt = app RawBT (doporučeno RPP02N / Android). */
 export type PrintTransport = "webserial" | "rawbt";
 
 const BAUD_KEY = "cvaknito.printer.baudRate";
 const FLOW_KEY = "cvaknito.printer.flowControl";
 const TRANSPORT_KEY = "cvaknito.printer.transport";
+const FONT_SIZE_KEY = "cvaknito.printer.receiptFontSize";
 const SPIKE_CHOICE_KEY = "cvaknito.printSpikeChoice";
 
 export type PrinterPrefs = {
   baudRate: number;
   flowControl: FlowControlMode;
   transport: PrintTransport;
+  receiptFontSizePx: ReceiptFontSizePx;
   qrMode: QrPrintMode;
 };
+
+export function isReceiptFontSizePx(n: number): n is ReceiptFontSizePx {
+  return RECEIPT_FONT_SIZES.includes(n as ReceiptFontSizePx);
+}
 
 export function loadPrinterPrefs(): PrinterPrefs {
   let baudRate = 9600;
@@ -46,6 +56,17 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
+  let receiptFontSizePx: ReceiptFontSizePx = 32;
+  try {
+    const fs = localStorage.getItem(FONT_SIZE_KEY);
+    if (fs) {
+      const n = Number(fs);
+      if (isReceiptFontSizePx(n)) receiptFontSizePx = n;
+    }
+  } catch {
+    /* ignore */
+  }
+
   let qrMode: QrPrintMode = "qr-raster";
   try {
     const spike = localStorage.getItem(SPIKE_CHOICE_KEY);
@@ -54,7 +75,26 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
-  return { baudRate, flowControl, transport, qrMode };
+  return { baudRate, flowControl, transport, receiptFontSizePx, qrMode };
+}
+
+export function savePrinterReceiptFontSize(size: ReceiptFontSizePx): void {
+  try {
+    localStorage.setItem(FONT_SIZE_KEY, String(size));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function savePrinterQrMode(mode: QrPrintMode): void {
+  try {
+    localStorage.setItem(
+      SPIKE_CHOICE_KEY,
+      mode === "qr-native" ? "qr-native" : "qr-raster"
+    );
+  } catch {
+    /* ignore */
+  }
 }
 
 export function savePrinterTransport(transport: PrintTransport): void {

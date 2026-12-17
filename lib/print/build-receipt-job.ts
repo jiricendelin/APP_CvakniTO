@@ -7,7 +7,6 @@ import {
   escposInit,
   escposQrNative,
   escposRaster,
-  escposTextCp852,
 } from "./escpos";
 import type { PrinterPrefs } from "./printer-prefs";
 import { renderReceiptTextToCanvas } from "./receipt-text-canvas";
@@ -17,7 +16,11 @@ export async function buildReceiptPrintJob(
   payload: ReceiptPrintPayload,
   prefs: PrinterPrefs
 ): Promise<Uint8Array> {
-  const textCanvas = renderReceiptTextToCanvas(payload.text, RASTER_WIDTH_PX);
+  const textCanvas = renderReceiptTextToCanvas(
+    payload.text,
+    RASTER_WIDTH_PX,
+    prefs.receiptFontSizePx
+  );
   const textRaster = bitmapFromCanvas(textCanvas);
 
   const parts: Uint8Array[] = [
@@ -26,11 +29,11 @@ export async function buildReceiptPrintJob(
   ];
 
   if (payload.qrSpayd) {
-    parts.push(escposTextCp852("\n"));
+    parts.push(escposFeed(2));
     if (prefs.qrMode === "qr-native") {
       parts.push(escposQrNative(payload.qrSpayd));
     } else {
-      const qrCanvas = await renderQrToCanvas(payload.qrSpayd, 280);
+      const qrCanvas = await renderQrToCanvas(payload.qrSpayd, 240);
       const qrRaster = bitmapFromCanvas(qrCanvas);
       parts.push(
         escposRaster(qrRaster.bitmap, qrRaster.width, qrRaster.height)

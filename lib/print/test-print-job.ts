@@ -7,12 +7,15 @@ import {
   escposRaster,
   renderTextToCanvas,
 } from "./escpos";
+import { loadPrinterPrefs } from "./printer-prefs";
 
 /** Krátký test včetně diakritiky (text jako rastr, ne code page). */
 export function buildTestPrintJob(): Uint8Array {
+  const { receiptFontSizePx } = loadPrinterPrefs();
   const canvas = renderTextToCanvas(
     `CvakniTO — test\n${TEST_SENTENCE}`,
-    RASTER_WIDTH_PX
+    RASTER_WIDTH_PX,
+    receiptFontSizePx
   );
   const raster = bitmapFromCanvas(canvas);
   return concatBytes(

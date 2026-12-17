@@ -5,7 +5,10 @@ import { buildReceiptPrintJob } from "./build-receipt-job";
 import { isAndroidDevice } from "./browser-print";
 import { loadPrinterPrefs } from "./printer-prefs";
 import { sendEscPosViaRawBt } from "./rawbt";
-import { requestBluetoothSerialPort } from "./serial-request";
+import {
+  requestAnySerialPort,
+  requestBluetoothSerialPort,
+} from "./serial-request";
 import { buildTestPrintJob } from "./test-print-job";
 import {
   isWebSerialSupported,
@@ -29,15 +32,22 @@ function usesRawBt(): boolean {
 function formatSerialConnectError(e: unknown): string {
   const raw = e instanceof Error ? e.message : "Připojení tiskárny se nepodařilo.";
   const lower = raw.toLowerCase();
+  if (lower.includes("no compatible") || lower.includes("compatible device")) {
+    return (
+      "Chrome nenašel žádné BT zařízení pro Web Serial (i když je RPP02N spárovaná). " +
+      "Zkus: Bluetooth zapnutý dřív než Chrome → vypni Chrome úplně (Nedávné aplikace) a znovu otevři → " +
+      "Nastavení Androidu oprávnění Chrome „Zařízení v okolí“ → klepni „Vybrat (bez filtru)“. " +
+      "Nejspolehlivější u RPP02N je režim RawBT (jako Elementary POS)."
+    );
+  }
   if (
     lower.includes("no port selected") ||
     lower.includes("cancel") ||
     lower.includes("aborted")
   ) {
     return (
-      "Tiskárnu jsi nevybral v dialogu (nebo je prázdný seznam). " +
-      "V Operě na Androidu Web Serial často nefunguje — v Nastavení → Tiskárna zvol " +
-      "„RawBT“ a nainstaluj aplikaci RawBT (jako u jiných pokladen), nebo otevři CvakniTO v Chrome."
+      "Tiskárnu jsi nevybral v dialogu (nebo byl seznam prázdný). " +
+      "Prázdný seznam: zapni BT před Chrome, restartuj Chrome, zkus „Vybrat (bez filtru)“, nebo přejdi na RawBT."
     );
   }
   if (lower.includes("must be handling a user gesture")) {
@@ -183,6 +193,17 @@ export function attachBleWriterForPrint(writer: BleWriter | null): void {
 }
 
 export async function pickAndConnectReceiptPrinter(): Promise<ReceiptPrintResult> {
+  return pickAndConnectReceiptPrinterInternal(false);
+}
+
+/** `anyDevice` = requestPort bez filtrů (záloha když SPP dialog nic neukáže). */
+export async function pickAndConnectReceiptPrinterAny(): Promise<ReceiptPrintResult> {
+  return pickAndConnectReceiptPrinterInternal(true);
+}
+
+async function pickAndConnectReceiptPrinterInternal(
+  anyDevice: boolean
+): Promise<ReceiptPrintResult> {
   if (usesRawBt()) {
     return connectReceiptPrinter();
   }
@@ -196,7 +217,9 @@ export async function pickAndConnectReceiptPrinter(): Promise<ReceiptPrintResult
   }
   try {
     const prefs = loadPrinterPrefs();
-    const port = await requestBluetoothSerialPort();
+    const port = anyDevice
+      ? await requestAnySerialPort()
+      : await requestBluetoothSerialPort();
     await openSerialPort(port, prefs.baudRate, prefs.flowControl);
     serialPort = port;
     bleWrite = null;

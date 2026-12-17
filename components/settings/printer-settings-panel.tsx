@@ -5,6 +5,7 @@ import {
   disconnectReceiptPrinter,
   isPrinterConnected,
   pickAndConnectReceiptPrinter,
+  pickAndConnectReceiptPrinterAny,
   printTestPage,
 } from "@/lib/print/receipt-printer";
 import {
@@ -15,9 +16,13 @@ import {
   loadPrinterPrefs,
   savePrinterBaudRate,
   savePrinterFlowControl,
+  savePrinterQrMode,
+  savePrinterReceiptFontSize,
   savePrinterTransport,
   type FlowControlMode,
   type PrintTransport,
+  type QrPrintMode,
+  type ReceiptFontSizePx,
 } from "@/lib/print/printer-prefs";
 import { isAndroidDevice } from "@/lib/print/rawbt";
 import { isWebSerialSupported } from "@/lib/print/serial-writer";
@@ -30,6 +35,9 @@ export function PrinterSettingsPanel() {
   const [transport, setTransport] = useState<PrintTransport>("rawbt");
   const [baudRate, setBaudRate] = useState(9600);
   const [flowControl, setFlowControl] = useState<FlowControlMode>("hardware");
+  const [receiptFontSizePx, setReceiptFontSizePx] =
+    useState<ReceiptFontSizePx>(32);
+  const [qrMode, setQrMode] = useState<QrPrintMode>("qr-raster");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -38,6 +46,8 @@ export function PrinterSettingsPanel() {
     setTransport(prefs.transport);
     setBaudRate(prefs.baudRate);
     setFlowControl(prefs.flowControl);
+    setReceiptFontSizePx(prefs.receiptFontSizePx);
+    setQrMode(prefs.qrMode);
     setConnected(isPrinterConnected());
   }, []);
 
@@ -54,10 +64,12 @@ export function PrinterSettingsPanel() {
     }
   }, [refresh]);
 
-  async function handlePickPrinter() {
+  async function handlePickPrinter(anyDevice = false) {
     setBusy(true);
     setMessage(null);
-    const result = await pickAndConnectReceiptPrinter();
+    const result = anyDevice
+      ? await pickAndConnectReceiptPrinterAny()
+      : await pickAndConnectReceiptPrinter();
     setBusy(false);
     refresh();
     setMessage(
@@ -122,6 +134,22 @@ export function PrinterSettingsPanel() {
     setMessage("Flow control uložen — u RPP02N nech HW.");
   }
 
+  function onFontSizeChange(value: ReceiptFontSizePx) {
+    setReceiptFontSizePx(value);
+    savePrinterReceiptFontSize(value);
+    setMessage("Velikost písma uložena — zkus testovací tisk nebo účtenku.");
+  }
+
+  function onQrModeChange(value: QrPrintMode) {
+    setQrMode(value);
+    savePrinterQrMode(value);
+    setMessage(
+      value === "qr-raster"
+        ? "QR jako obrázek — doporučeno pro RPP02N."
+        : "QR nativní ESC/POS — jen když tiskárna QR umí (většina cheap 58 mm ne)."
+    );
+  }
+
   const webSerialOk = isWebSerialSupported();
 
   return (
@@ -168,6 +196,50 @@ export function PrinterSettingsPanel() {
         </label>
       </fieldset>
 
+      <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
+        <p className="font-medium">Vzhled tisku</p>
+        <label className="block space-y-1">
+          <span className="text-xs font-medium">Velikost písma (účtenka + test)</span>
+          <select
+            className="w-full rounded-md border border-input bg-background px-2 py-2"
+            value={receiptFontSizePx}
+            disabled={busy}
+            onChange={(e) =>
+              onFontSizeChange(Number(e.target.value) as ReceiptFontSizePx)
+            }
+          >
+            <option value={24}>24 px — menší</option>
+            <option value={28}>28 px</option>
+            <option value={32}>32 px — výchozí</option>
+            <option value={36}>36 px</option>
+            <option value={40}>40 px — větší</option>
+          </select>
+        </label>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-medium">
+            QR platba (jen účtenky s platbou QR, ne hotovost)
+          </legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="qrMode"
+              checked={qrMode === "qr-raster"}
+              onChange={() => onQrModeChange("qr-raster")}
+            />
+            QR jako obrázek (doporučeno RPP02N)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="qrMode"
+              checked={qrMode === "qr-native"}
+              onChange={() => onQrModeChange("qr-native")}
+            />
+            QR nativní příkaz tiskárny
+          </label>
+        </fieldset>
+      </div>
+
       {transport === "rawbt" ? (
         <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
           <li>
@@ -192,11 +264,41 @@ export function PrinterSettingsPanel() {
               Web Serial v tomto prohlížeči není — použij RawBT nebo Chrome.
             </p>
           ) : null}
-          {isChromeOnAndroid() ? null : (
-            <p className="text-xs text-muted-foreground">
-              Pokud dialog neukáže RPP02N, zkus Chrome místo jiného prohlížeče.
+          <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-2">
+            <p className="font-medium text-foreground">
+              Když Chrome píše „žádná kompatibilní zařízení“
             </p>
-          )}
+            <ol className="list-inside list-decimal space-y-1">
+              <li>
+                Zapni <strong>Bluetooth</strong>, až pak spusť Chrome (jinak
+                prázdný seznam do restartu Chrome).
+              </li>
+              <li>
+                Chrome úplně zavři (Nedávné aplikace → přejetí) a CvakniTO znovu
+                otevři.
+              </li>
+              <li>
+                Android → Aplikace → Chrome → Oprávnění →{" "}
+                <strong>Zařízení v okolí</strong> povoleno.
+              </li>
+              <li>
+                RPP02N musí být spárovaná v systémovém BT (PIN 0000), tiskárna
+                zapnutá.
+              </li>
+              <li>
+                Klepni <strong>Vybrat (bez filtru)</strong> níže — širší seznam.
+              </li>
+            </ol>
+            <p>
+              Elementary a většina pokladen používají přímé BT (RawBT), ne Web
+              Serial — u RPP02N je RawBT obvykle jednodušší.
+            </p>
+          </div>
+          {!isChromeOnAndroid() && !isAndroidDevice() ? (
+            <p className="text-xs text-muted-foreground">
+              Web Serial nad BT je primárně pro Chrome na Androidu.
+            </p>
+          ) : null}
           <p className="text-sm">
             Stav Web Serial:{" "}
             <span
@@ -240,9 +342,17 @@ export function PrinterSettingsPanel() {
               type="button"
               className={`${btnClass} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
               disabled={busy || !webSerialOk}
-              onClick={handlePickPrinter}
+              onClick={() => handlePickPrinter(false)}
             >
               Vybrat tiskárnu
+            </button>
+            <button
+              type="button"
+              className={btnClass}
+              disabled={busy || !webSerialOk}
+              onClick={() => handlePickPrinter(true)}
+            >
+              Vybrat (bez filtru)
             </button>
             <button
               type="button"
@@ -275,10 +385,11 @@ export function PrinterSettingsPanel() {
 
       <p className="text-xs text-muted-foreground">
         Blikající kontrolka = tiskárna ztratila BT spojení (timeout). Vypni/zapni
-        napájení, v RawBT nebo Elementary znovu připoj. Pokročilé:{" "}
+        napájení, v RawBT nebo Elementary znovu připoj. Stránka{" "}
         <a href="/dev/print" className="underline">
           /dev/print
-        </a>
+        </a>{" "}
+        je jen pro vývojáře (test CP852 / QR) — pro běžný provoz nic nenastavuj.
       </p>
 
       {message ? (
