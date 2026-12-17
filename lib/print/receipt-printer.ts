@@ -3,6 +3,7 @@
 import type { ReceiptPrintPayload } from "@/lib/receipt-template/render-print";
 import { buildReceiptPrintJob } from "./build-receipt-job";
 import { loadPrinterPrefs } from "./printer-prefs";
+import { buildTestPrintJob } from "./test-print-job";
 import {
   isWebSerialSupported,
   openSerialPort,
@@ -28,8 +29,8 @@ function formatSerialConnectError(e: unknown): string {
   ) {
     return (
       "Tiskárnu jsi nevybral v dialogu (nebo je prázdný seznam). " +
-      "Nejdřív ji spáruj v nastavení Bluetooth telefonu, pak Chrome → /dev/print → " +
-      "„Připojit Web Serial“ a v seznamu klepni na zařízení."
+      "Nejdřív ji spáruj v Bluetooth telefonu (RPP02N / PIN 0000), pak Nastavení → " +
+      "Tiskárna → Vybrat tiskárnu a v dialogu klepni na zařízení."
     );
   }
   if (lower.includes("must be handling a user gesture")) {
@@ -56,13 +57,13 @@ export async function connectReceiptPrinter(): Promise<ReceiptPrintResult> {
     const ports = await navigator.serial!.getPorts();
     if (ports.length > 0) {
       const port = ports[0]!;
-      await openSerialPort(port, prefs.baudRate);
+      await openSerialPort(port, prefs.baudRate, prefs.flowControl);
       serialPort = port;
       bleWrite = null;
       return { ok: true };
     }
     const port = await navigator.serial!.requestPort();
-    await openSerialPort(port, prefs.baudRate);
+    await openSerialPort(port, prefs.baudRate, prefs.flowControl);
     serialPort = port;
     bleWrite = null;
     return { ok: true };
@@ -132,4 +133,58 @@ export function attachSerialPortForPrint(port: SerialPort | null): void {
 export function attachBleWriterForPrint(writer: BleWriter | null): void {
   bleWrite = writer;
   if (writer) serialPort = null;
+}
+
+/** Vždy otevře dialog výběru portu (jako Elementary „vybrat tiskárnu“). */
+export async function pickAndConnectReceiptPrinter(): Promise<ReceiptPrintResult> {
+  if (!isWebSerialSupported()) {
+    return {
+      ok: false,
+      message:
+        "Web Serial není k dispozici — Chrome na Androidu (HTTPS), např. 138+.",
+      needsConnect: true,
+    };
+  }
+  try {
+    const prefs = loadPrinterPrefs();
+    const port = await navigator.serial!.requestPort();
+    await openSerialPort(port, prefs.baudRate, prefs.flowControl);
+    serialPort = port;
+    bleWrite = null;
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      message: formatSerialConnectError(e),
+      needsConnect: true,
+    };
+  }
+}
+
+export async function disconnectReceiptPrinter(): Promise<void> {
+  if (serialPort) {
+    try {
+      await serialPort.close();
+    } catch {
+      /* ignore */
+    }
+    serialPort = null;
+  }
+  bleWrite = null;
+}
+
+export async function printTestPage(): Promise<ReceiptPrintResult> {
+  if (!isPrinterConnected()) {
+    const connected = await connectReceiptPrinter();
+    if (!connected.ok) return connected;
+  }
+  try {
+    await writeBytes(buildTestPrintJob());
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      message: e instanceof Error ? e.message : "Testovací tisk selhal.",
+    };
+  }
 }

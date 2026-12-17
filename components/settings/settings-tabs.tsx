@@ -11,6 +11,7 @@ import { EmailTemplatesForm } from "@/components/settings/email-templates-form";
 import { MailSignatureImapForm } from "@/components/settings/mail-signature-imap-form";
 import { VoucherArtForm } from "@/components/settings/voucher-art-form";
 import { EetSettingsForm } from "@/components/settings/eet-settings-form";
+import { PrinterSettingsPanel } from "@/components/settings/printer-settings-panel";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import type { TenantSettings } from "@/lib/settings/schema";
 
@@ -40,6 +41,7 @@ export function SettingsTabs({
         <TabsTrigger value="poukaz">Grafika poukazu</TabsTrigger>
         <TabsTrigger value="email">E-mail</TabsTrigger>
         <TabsTrigger value="eet">EET 2.0</TabsTrigger>
+        <TabsTrigger value="tiskarna">Tiskárna</TabsTrigger>
         <TabsTrigger value="ucet">Účet</TabsTrigger>
       </TabsList>
 
@@ -92,6 +94,10 @@ export function SettingsTabs({
 
       <TabsContent value="eet">
         <EetSettingsForm csrf={csrf} settings={settings} hasCert={hasCert} />
+      </TabsContent>
+
+      <TabsContent value="tiskarna">
+        <PrinterSettingsPanel />
       </TabsContent>
 
       <TabsContent value="ucet">

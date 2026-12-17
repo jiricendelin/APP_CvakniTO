@@ -1,10 +1,13 @@
 export type QrPrintMode = "qr-native" | "qr-raster";
+export type FlowControlMode = "none" | "hardware";
 
 const BAUD_KEY = "cvaknito.printer.baudRate";
+const FLOW_KEY = "cvaknito.printer.flowControl";
 const SPIKE_CHOICE_KEY = "cvaknito.printSpikeChoice";
 
 export type PrinterPrefs = {
   baudRate: number;
+  flowControl: FlowControlMode;
   qrMode: QrPrintMode;
 };
 
@@ -20,6 +23,14 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
+  let flowControl: FlowControlMode = "hardware";
+  try {
+    const flow = localStorage.getItem(FLOW_KEY);
+    if (flow === "none" || flow === "hardware") flowControl = flow;
+  } catch {
+    /* ignore */
+  }
+
   let qrMode: QrPrintMode = "qr-raster";
   try {
     const spike = localStorage.getItem(SPIKE_CHOICE_KEY);
@@ -28,7 +39,15 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
-  return { baudRate, qrMode };
+  return { baudRate, flowControl, qrMode };
+}
+
+export function savePrinterFlowControl(flowControl: FlowControlMode): void {
+  try {
+    localStorage.setItem(FLOW_KEY, flowControl);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function savePrinterBaudRate(baudRate: number): void {

@@ -1,11 +1,12 @@
 export async function openSerialPort(
   port: SerialPort,
-  baudRate: number
+  baudRate: number,
+  flowControl: "none" | "hardware" = "hardware"
 ): Promise<void> {
   if (port.readable !== null || port.writable !== null) {
-    return;
+    await port.close().catch(() => undefined);
   }
-  await port.open({ baudRate });
+  await port.open({ baudRate, flowControl });
 }
 
 export async function writeToSerialPort(
@@ -16,8 +17,11 @@ export async function writeToSerialPort(
     throw new Error("Port není otevřený pro zápis.");
   }
   const writer = port.writable.getWriter();
+  const chunkSize = 256;
   try {
-    await writer.write(data);
+    for (let i = 0; i < data.length; i += chunkSize) {
+      await writer.write(data.subarray(i, i + chunkSize));
+    }
   } finally {
     writer.releaseLock();
   }

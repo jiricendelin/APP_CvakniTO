@@ -28,7 +28,10 @@ import {
   openSerialPort,
   writeToSerialPort,
 } from "@/lib/print/serial-writer";
-import { savePrinterBaudRate } from "@/lib/print/printer-prefs";
+import {
+  loadPrinterPrefs,
+  savePrinterBaudRate,
+} from "@/lib/print/printer-prefs";
 
 const STORAGE_KEY = "cvaknito.printSpikeChoice";
 
@@ -88,8 +91,9 @@ export function PrintSpike() {
       return;
     }
     try {
+      const prefs = loadPrinterPrefs();
       const port = await navigator.serial!.requestPort();
-      await openSerialPort(port, baudRate);
+      await openSerialPort(port, baudRate, prefs.flowControl);
       portRef.current = port;
       bleWriteRef.current = null;
       attachSerialPortForPrint(port);
