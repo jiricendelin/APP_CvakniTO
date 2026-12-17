@@ -14,6 +14,7 @@ import {
 } from "@/lib/print/browser-print";
 import {
   loadPrinterPrefs,
+  RECEIPT_FONT_SIZES,
   savePrinterBaudRate,
   savePrinterFlowControl,
   savePrinterQrMode,
@@ -36,7 +37,7 @@ export function PrinterSettingsPanel() {
   const [baudRate, setBaudRate] = useState(9600);
   const [flowControl, setFlowControl] = useState<FlowControlMode>("hardware");
   const [receiptFontSizePx, setReceiptFontSizePx] =
-    useState<ReceiptFontSizePx>(32);
+    useState<ReceiptFontSizePx>(24);
   const [qrMode, setQrMode] = useState<QrPrintMode>("qr-raster");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -198,23 +199,28 @@ export function PrinterSettingsPanel() {
 
       <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
         <p className="font-medium">Vzhled tisku</p>
-        <label className="block space-y-1">
-          <span className="text-xs font-medium">Velikost písma (účtenka + test)</span>
-          <select
-            className="w-full rounded-md border border-input bg-background px-2 py-2"
-            value={receiptFontSizePx}
-            disabled={busy}
-            onChange={(e) =>
-              onFontSizeChange(Number(e.target.value) as ReceiptFontSizePx)
-            }
-          >
-            <option value={24}>24 px — menší</option>
-            <option value={28}>28 px</option>
-            <option value={32}>32 px — výchozí</option>
-            <option value={36}>36 px</option>
-            <option value={40}>40 px — větší</option>
-          </select>
-        </label>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-medium">
+            Velikost písma v px (účtenka + test)
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {RECEIPT_FONT_SIZES.map((px) => (
+              <label
+                key={px}
+                className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2 py-2 has-[:checked]:border-primary has-[:checked]:bg-accent/40"
+              >
+                <input
+                  type="radio"
+                  name="receiptFontSize"
+                  checked={receiptFontSizePx === px}
+                  disabled={busy}
+                  onChange={() => onFontSizeChange(px)}
+                />
+                <span className="text-sm tabular-nums">{px} px</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium">
             QR platba (jen účtenky s platbou QR, ne hotovost)

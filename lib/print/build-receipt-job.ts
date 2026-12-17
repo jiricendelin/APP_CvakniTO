@@ -4,6 +4,7 @@ import {
   bitmapFromCanvas,
   concatBytes,
   escposFeed,
+  escposFeedMm,
   escposInit,
   escposQrNative,
   escposRaster,
@@ -41,6 +42,7 @@ export async function buildReceiptPrintJob(
     }
   }
 
-  parts.push(escposFeed(4));
+  parts.push(escposFeed(1));
+  parts.push(escposFeedMm(payload.tailFeedMm));
   return concatBytes(...parts);
 }

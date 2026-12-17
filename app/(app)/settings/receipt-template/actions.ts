@@ -28,6 +28,7 @@ export async function updateReceiptTemplateAction(
   const parsed = receiptTemplateFormSchema.safeParse({
     receiptTemplate: formData.get("receiptTemplate") ?? "",
     receiptPdfDownload: formData.get("receiptPdfDownload") === "true",
+    receiptPrintTailMm: formData.get("receiptPrintTailMm"),
   });
 
   if (!parsed.success) {
@@ -52,6 +53,7 @@ export async function updateReceiptTemplateAction(
     ...current,
     receiptTemplate: parsed.data.receiptTemplate,
     receiptPdfDownload: parsed.data.receiptPdfDownload,
+    receiptPrintTailMm: parsed.data.receiptPrintTailMm,
   });
 
   revalidatePath("/settings");

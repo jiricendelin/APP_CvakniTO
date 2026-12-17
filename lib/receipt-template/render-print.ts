@@ -9,6 +9,8 @@ import { renderReceiptTemplate } from "./render";
 export type ReceiptPrintPayload = {
   text: string;
   qrSpayd: string | null;
+  /** Prázdný papír za účtenkou (mm). */
+  tailFeedMm: number;
 };
 
 export function renderReceiptPrintPayload(
@@ -22,5 +24,6 @@ export function renderReceiptPrintPayload(
   return {
     text: rendered.text,
     qrSpayd: context.qrSpayd,
+    tailFeedMm: settings.receiptPrintTailMm ?? 15,
   };
 }

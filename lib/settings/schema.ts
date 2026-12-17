@@ -29,6 +29,8 @@ export const tenantSettingsSchema = z.object({
     .optional()
     .default(DEFAULT_RECEIPT_TEMPLATE),
   receiptPdfDownload: z.boolean().optional().default(true),
+  /** Prázdný posun za obsahem účtenky (mm), aby šla utrhnout mimo text. */
+  receiptPrintTailMm: z.number().min(0).max(80).optional().default(15),
   ...smtpSettingsSchema.shape,
   ...mailTemplatesSchema.shape,
   ...mailExtraSettingsSchema.shape,
@@ -109,6 +111,7 @@ export function formToPaymentSettings(
 export const receiptTemplateFormSchema = z.object({
   receiptTemplate: z.string().max(20_000),
   receiptPdfDownload: z.boolean(),
+  receiptPrintTailMm: z.coerce.number().min(0).max(80),
 });
 
 export function getReceiptTemplateSource(settings: TenantSettings): string {

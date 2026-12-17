@@ -36,7 +36,7 @@ function wrapPhysicalLine(
 export function renderReceiptTextToCanvas(
   text: string,
   widthPx = RASTER_WIDTH_PX,
-  fontSize: ReceiptFontSizePx = 32
+  fontSize: ReceiptFontSizePx = 24
 ): HTMLCanvasElement {
   const padding = 6;
   const lineHeight = Math.ceil(fontSize * 1.3);

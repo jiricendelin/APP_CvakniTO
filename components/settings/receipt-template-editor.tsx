@@ -15,7 +15,10 @@ import {
   RECEIPT_TEMPLATE_HELPERS,
   RECEIPT_TEMPLATE_VARIABLES,
 } from "@/lib/receipt-template/variables";
-import { RASTER_WIDTH_PX } from "@/lib/print/constants";
+import {
+  RASTER_WIDTH_PX,
+  thermalMmToApproxLines,
+} from "@/lib/print/constants";
 import type { TenantSettings } from "@/lib/settings/schema";
 
 function SubmitButton() {
@@ -41,10 +44,12 @@ export function ReceiptTemplateEditor({
   const router = useRouter();
   const initial = settings.receiptTemplate?.trim() || DEFAULT_RECEIPT_TEMPLATE;
   const [template, setTemplate] = useState(initial);
+  const [tailMm, setTailMm] = useState(settings.receiptPrintTailMm ?? 15);
 
   useEffect(() => {
     setTemplate(settings.receiptTemplate?.trim() || DEFAULT_RECEIPT_TEMPLATE);
-  }, [settings.receiptTemplate]);
+    setTailMm(settings.receiptPrintTailMm ?? 15);
+  }, [settings.receiptTemplate, settings.receiptPrintTailMm]);
 
   const [state, formAction] = useActionState<
     ReceiptTemplateFormState,
@@ -95,6 +100,30 @@ export function ReceiptTemplateEditor({
           />
           Zobrazovat v detailu účtenky tlačítko „Stáhnout PDF“
         </label>
+
+        <fieldset className="space-y-2 rounded-lg border border-border p-4">
+          <legend className="px-1 text-sm font-medium">Tisk na termotiskárně</legend>
+          <label className="block space-y-1 text-sm" htmlFor="receiptPrintTailMm">
+            <span>Prázdný posun za účtenkou (mm)</span>
+            <input
+              id="receiptPrintTailMm"
+              name="receiptPrintTailMm"
+              type="number"
+              min={0}
+              max={80}
+              step={1}
+              value={tailMm}
+              onChange={(e) => setTailMm(Number(e.target.value))}
+              className="w-full max-w-[8rem] rounded-md border border-input bg-background px-2 py-2 tabular-nums"
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Po vytištění textu a QR se posune papír o zadané mm, aby šla účtenka
+            utrhnout mimo spodní řádky. Cca{" "}
+            <span className="tabular-nums">{thermalMmToApproxLines(tailMm)}</span>{" "}
+            řádků při 58 mm tiskárně (orientačně).
+          </p>
+        </fieldset>
 
         {state.error && (
           <p className="text-sm text-red-700" role="alert">

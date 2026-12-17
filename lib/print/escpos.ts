@@ -1,4 +1,5 @@
 import { encodeCp852 } from "./cp852";
+import { THERMAL_DOTS_PER_MM } from "./constants";
 
 export function concatBytes(...parts: Uint8Array[]): Uint8Array {
   const len = parts.reduce((n, p) => n + p.length, 0);
@@ -26,6 +27,22 @@ export function escposTextCp852(text: string): Uint8Array {
 
 export function escposFeed(lines = 3): Uint8Array {
   return new Uint8Array([0x1b, 0x64, lines & 0xff]);
+}
+
+/** Posun papíru v mm (ESC J, body podél tiskové hlavy). */
+export function escposFeedMm(
+  mm: number,
+  dotsPerMm = THERMAL_DOTS_PER_MM
+): Uint8Array {
+  if (mm <= 0) return new Uint8Array(0);
+  let dots = Math.round(mm * dotsPerMm);
+  const chunks: Uint8Array[] = [];
+  while (dots > 0) {
+    const n = Math.min(dots, 255);
+    chunks.push(new Uint8Array([0x1b, 0x4a, n]));
+    dots -= n;
+  }
+  return concatBytes(...chunks);
 }
 
 /** GS ( k — nativní QR (model 2). */

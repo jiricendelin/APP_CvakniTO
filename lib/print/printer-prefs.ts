@@ -1,9 +1,11 @@
 export type QrPrintMode = "qr-native" | "qr-raster";
 export type FlowControlMode = "none" | "hardware";
-/** Velikost textu v rasteru účtenky / testu (58 mm ≈ 384 px). */
-export type ReceiptFontSizePx = 24 | 28 | 32 | 36 | 40;
+/** Velikost textu v rasteru účtenky / testu (58 mm ≈ 384 px), kroky po 2. */
+export const RECEIPT_FONT_SIZES = [
+  18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40,
+] as const;
 
-const RECEIPT_FONT_SIZES: ReceiptFontSizePx[] = [24, 28, 32, 36, 40];
+export type ReceiptFontSizePx = (typeof RECEIPT_FONT_SIZES)[number];
 /** webserial = Chrome Web Serial; rawbt = app RawBT (doporučeno RPP02N / Android). */
 export type PrintTransport = "webserial" | "rawbt";
 
@@ -56,7 +58,7 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
-  let receiptFontSizePx: ReceiptFontSizePx = 32;
+  let receiptFontSizePx: ReceiptFontSizePx = 24;
   try {
     const fs = localStorage.getItem(FONT_SIZE_KEY);
     if (fs) {
