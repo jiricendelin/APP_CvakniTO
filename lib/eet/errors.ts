@@ -5,7 +5,10 @@ export function formatEetError(error: unknown): string {
     return `Neplatná data pro EET: ${error.message}`;
   }
   if (isEetError(error, "EetNetworkError")) {
-    return "EET: síťová chyba — zkontrolujte připojení k internetu.";
+    return (
+      "EET: server aplikace se nedostal na trzbyeet.gov.cz (síť/TLS z VPS). " +
+      "Internet v mobilu na to nemá vliv — kontaktujte GFŘ až po testu z kontejneru na serveru."
+    );
   }
   if (isEetError(error, "EetTimeoutError")) {
     return "EET: vypršel časový limit odpovědi.";
@@ -14,7 +17,19 @@ export function formatEetError(error: unknown): string {
     return "EET: nepodařilo se ověřit podpis odpovědi (certifikát odpovědi?).";
   }
   if (isEetError(error, "EetSoapFaultError")) {
-    return `EET SOAP: ${error.message}`;
+    const base = `EET SOAP: ${error.message}`;
+    const lower = error.message.toLowerCase();
+    if (
+      lower.includes("podpis") ||
+      lower.includes("signature") ||
+      /\(\s*4\s*\)/.test(error.message)
+    ) {
+      return (
+        `${base} — často nesedí certifikát a prostředí: testovací .p12 jen na Playground, ` +
+        "pokladní certifikát z DIS+ jen na ostrý provoz (Playground vypnutý)."
+      );
+    }
+    return base;
   }
   if (error instanceof Error) return error.message;
   return "Neznámá chyba EET.";

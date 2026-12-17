@@ -1,6 +1,6 @@
 # CvakniTO — HANDOFF (stav MVP)
 
-**Verze aplikace:** `1.39` (`lib/version.ts`)  
+**Verze aplikace:** `1.40` (`lib/version.ts`)  
 **Repo:** `https://github.com/jiricendelin/APP_CvakniTO`  
 **Produkce:** `https://cvaknito.cendelin.cz`  
 **Zdroj řezů:** `source/rezy.md` · **Zadání:** `source/zadani.md`

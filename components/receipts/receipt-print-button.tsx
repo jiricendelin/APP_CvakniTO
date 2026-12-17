@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import type { ReceiptPrintPayload } from "@/lib/receipt-template/render-print";
+import { connectBluetoothPrinter } from "@/lib/print/connect-bluetooth";
 import {
+  attachBleWriterForPrint,
+  attachSerialPortForPrint,
   connectReceiptPrinter,
   printReceiptPayload,
 } from "@/lib/print/receipt-printer";
@@ -36,19 +39,39 @@ export function ReceiptPrintButton({
     setMessage(result.message);
   }
 
-  async function handleConnect() {
+  async function handleConnectSerial() {
     setBusy(true);
     setMessage(null);
     const result = await connectReceiptPrinter();
     setBusy(false);
-    setMessage(
-      result.ok ? "Tiskárna připojená." : result.message
-    );
+    setMessage(result.ok ? "Tiskárna připojená (Web Serial)." : result.message);
+  }
+
+  async function handleConnectBluetooth() {
+    setBusy(true);
+    setMessage(null);
+    const result = await connectBluetoothPrinter();
+    setBusy(false);
+    if (!result.ok) {
+      setMessage(result.message);
+      return;
+    }
+    attachSerialPortForPrint(null);
+    attachBleWriterForPrint(result.write);
+    setMessage(`Připojeno přes Bluetooth: ${result.deviceName}`);
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <p className="text-xs text-muted-foreground">
+        Chrome na Androidu (HTTPS). Když netiskne ani jiná pokladna, jde o
+        tiskárnu nebo spárování — viz{" "}
+        <a href="/dev/print" className="underline">
+          /dev/print
+        </a>
+        .
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           disabled={busy}
@@ -60,17 +83,22 @@ export function ReceiptPrintButton({
         <button
           type="button"
           disabled={busy}
-          onClick={handleConnect}
+          onClick={handleConnectSerial}
           className="inline-flex justify-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60"
         >
-          Připojit tiskárnu
+          Web Serial
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleConnectBluetooth}
+          className="inline-flex justify-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60"
+        >
+          Bluetooth
         </button>
       </div>
       {message && (
-        <p
-          className="text-sm text-muted-foreground"
-          role="status"
-        >
+        <p className="text-sm text-muted-foreground" role="status">
           {message}
         </p>
       )}

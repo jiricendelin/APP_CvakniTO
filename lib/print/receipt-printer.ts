@@ -18,6 +18,26 @@ export type ReceiptPrintResult =
   | { ok: true }
   | { ok: false; message: string; needsConnect?: boolean };
 
+function formatSerialConnectError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : "Připojení tiskárny se nepodařilo.";
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes("no port selected") ||
+    lower.includes("cancel") ||
+    lower.includes("aborted")
+  ) {
+    return (
+      "Tiskárnu jsi nevybral v dialogu (nebo je prázdný seznam). " +
+      "Nejdřív ji spáruj v nastavení Bluetooth telefonu, pak Chrome → /dev/print → " +
+      "„Připojit Web Serial“ a v seznamu klepni na zařízení."
+    );
+  }
+  if (lower.includes("must be handling a user gesture")) {
+    return "Klepnout znovu na „Připojit tiskárnu“ — prohlížeč vyžaduje přímé klepnutí.";
+  }
+  return raw;
+}
+
 export function isPrinterConnected(): boolean {
   return serialPort !== null || bleWrite !== null;
 }
@@ -49,10 +69,7 @@ export async function connectReceiptPrinter(): Promise<ReceiptPrintResult> {
   } catch (e) {
     return {
       ok: false,
-      message:
-        e instanceof Error
-          ? e.message
-          : "Připojení tiskárny se nepodařilo.",
+      message: formatSerialConnectError(e),
       needsConnect: true,
     };
   }

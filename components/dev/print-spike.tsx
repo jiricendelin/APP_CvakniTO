@@ -18,12 +18,12 @@ import {
   renderTextToCanvas,
 } from "@/lib/print/escpos";
 import { renderQrToCanvas } from "@/lib/print/raster-client";
+import { connectBluetoothPrinter } from "@/lib/print/connect-bluetooth";
 import {
   attachBleWriterForPrint,
   attachSerialPortForPrint,
 } from "@/lib/print/receipt-printer";
 import {
-  isWebBluetoothSupported,
   isWebSerialSupported,
   openSerialPort,
   writeToSerialPort,
@@ -102,63 +102,16 @@ export function PrintSpike() {
 
   const connectBluetooth = async () => {
     setError(null);
-    if (!isWebBluetoothSupported()) {
-      setError("Web Bluetooth v tomto prohlížeči není k dispozici.");
+    const result = await connectBluetoothPrinter();
+    if (!result.ok) {
+      setError(result.message);
       return;
     }
-    try {
-      const device = await navigator.bluetooth!.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: [
-          "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
-          "49535343-fe7d-4ae5-8fa5-9cfffe7b9e0b",
-        ],
-      });
-      const server = await device.gatt?.connect();
-      if (!server) throw new Error("GATT server nedostupný.");
-
-      let service = null;
-      for (const uuid of [
-        "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
-        "49535343-fe7d-4ae5-8fa5-9cfffe7b9e0b",
-      ]) {
-        try {
-          service = await server.getPrimaryService(uuid);
-          break;
-        } catch {
-          /* zkus další UUID */
-        }
-      }
-      if (!service) {
-        throw new Error(
-          "Nenašel jsem známou serial službu. U Cashino SPP zkus raději Web Serial."
-        );
-      }
-
-      const writeUuid =
-        service.uuid === "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-          ? "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-          : "49535343-8841-43f4-a8d4-ecbe34729bb3";
-
-      const characteristic = await service.getCharacteristic(writeUuid);
-      bleWriteRef.current = async (data: Uint8Array) => {
-        const chunkSize = 100;
-        for (let i = 0; i < data.length; i += chunkSize) {
-          const chunk = data.subarray(i, i + chunkSize);
-          await characteristic.writeValue(new Uint8Array(chunk));
-        }
-      };
-      portRef.current = null;
-      attachSerialPortForPrint(null);
-      attachBleWriterForPrint(bleWriteRef.current);
-      setStatus(`Web Bluetooth: ${device.name ?? "tiskárna"}`);
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Bluetooth připojení selhalo (u SPP tiskáren často nepůjde)."
-      );
-    }
+    bleWriteRef.current = result.write;
+    portRef.current = null;
+    attachSerialPortForPrint(null);
+    attachBleWriterForPrint(result.write);
+    setStatus(`Web Bluetooth: ${result.deviceName}`);
   };
 
   const disconnect = async () => {
@@ -247,6 +200,23 @@ export function PrintSpike() {
           Cashino PTP-II ve spárování Bluetooth → Web Serial v Chrome 138+ (Android).
           Věta: „{TEST_SENTENCE}“
         </p>
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p className="font-medium">Netiskne ani Elementary POS?</p>
+          <ul className="mt-1 list-inside list-disc space-y-0.5">
+            <li>
+              Spárování v nastavení telefonu ≠ funkční tisk — aplikace musí otevřít
+              port (Web Serial) nebo BLE službu.
+            </li>
+            <li>
+              Vyzkoušej dlouhým stiskem tlačítka napájení tiskárny tisk testu /
+              stav papíru, nabíjení, jestli není v režimu „USB only“.
+            </li>
+            <li>
+              U některých 58mm modelů funguje jen výrobce app — bez ní ani OS
+              netiskne.
+            </li>
+          </ul>
+        </div>
       </div>
 
       <div className="space-y-3 rounded-lg border border-border p-4">

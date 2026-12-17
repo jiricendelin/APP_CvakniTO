@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   type EetSettingsFormState,
 } from "@/app/(app)/settings/eet/actions";
 import { CsrfField } from "@/components/csrf-field";
+import { Switch } from "@/components/ui/switch";
 import type { TenantSettings } from "@/lib/settings/schema";
 
 const fieldClass =
@@ -51,6 +52,11 @@ export function EetSettingsForm({
     FormData
   >(removeEetCertAction, {});
 
+  const [environment, setEnvironment] = useState<"playground" | "production">(
+    settings.eetPlayground === false ? "production" : "playground"
+  );
+  const [autoSend, setAutoSend] = useState(settings.eetAutoSend);
+
   const feedback =
     configState.error ||
     uploadState.error ||
@@ -64,6 +70,13 @@ export function EetSettingsForm({
       router.refresh();
     }
   }, [configState.success, uploadState.success, removeState.success, router]);
+
+  useEffect(() => {
+    setEnvironment(
+      settings.eetPlayground === false ? "production" : "playground"
+    );
+    setAutoSend(settings.eetAutoSend);
+  }, [settings.eetPlayground, settings.eetAutoSend]);
 
   return (
     <div className="mx-auto w-full max-w-lg space-y-8">
@@ -111,33 +124,66 @@ export function EetSettingsForm({
             <span className="font-mono">id_pokl</span>).
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="eetPlayground"
-            defaultChecked={settings.eetPlayground}
-            className="mt-0.5"
-          />
-          <span>
-            Playground (testovací prostředí)
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              Testovací POK není platná evidence tržby. Pro ostrý provoz vypni.
+        <fieldset className="space-y-2 text-sm">
+          <legend className="font-medium">Prostředí EET</legend>
+          <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
+            <input
+              type="radio"
+              name="eetEnvironment"
+              value="playground"
+              className="mt-0.5"
+              checked={environment === "playground"}
+              onChange={() => setEnvironment("playground")}
+            />
+            <span>
+              Playground (test)
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Certifikát z testovací sady FS. POK není ostrá evidence.
+              </span>
             </span>
-          </span>
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="eetAutoSend"
-            defaultChecked={settings.eetAutoSend}
+          </label>
+          <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
+            <input
+              type="radio"
+              name="eetEnvironment"
+              value="production"
+              className="mt-0.5"
+              checked={environment === "production"}
+              onChange={() => setEnvironment("production")}
+            />
+            <span>
+              Ostrý provoz
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Pokladní certifikát z DIS+ / portálu Finanční správy (to, co máš
+                nyní nahráno).
+              </span>
+            </span>
+          </label>
+        </fieldset>
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <div>
+            <p className="font-medium">Odesílat do EET automaticky</p>
+            <p className="text-xs text-muted-foreground">
+              Po zaplacení účtenky (hotově nebo spárovanou platbou).
+            </p>
+          </div>
+          <Switch
+            checked={autoSend}
+            onCheckedChange={setAutoSend}
+            aria-label="Odesílat do EET automaticky po zaplacení"
           />
-          Odeslat do EET automaticky po zaplacení
-        </label>
+          <input type="hidden" name="eetAutoSend" value={autoSend ? "on" : "off"} />
+        </div>
         <SubmitButton label="Uložit nastavení EET" pendingLabel="Ukládám…" />
       </form>
 
       <section className="space-y-3 rounded-lg border border-border p-4">
         <h2 className="text-sm font-medium">Certifikát (.p12)</h2>
+        <p className="text-xs text-muted-foreground">
+          {environment === "production"
+            ? "Pro ostrý provoz musí být nahrán pokladní certifikát z DIS+. Playground s tímto certem nefunguje."
+            : "Pro Playground je potřeba testovací .p12 z dokumentace EET na eet.gov.cz — ne ostrý certifikát z DIS+."}
+        </p>
         {hasCert ? (
           <dl className="space-y-1 text-sm">
             <div>

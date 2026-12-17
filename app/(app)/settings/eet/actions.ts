@@ -33,10 +33,11 @@ export async function updateEetConfigAction(
     return { error: "Neplatný CSRF token. Obnovte stránku." };
   }
 
+  const env = String(formData.get("eetEnvironment") ?? "playground");
   const parsed = eetConfigFormSchema.safeParse({
     eetPremiseId: formData.get("eetPremiseId") ?? "",
     eetRegisterId: formData.get("eetRegisterId") ?? "",
-    eetPlayground: formData.get("eetPlayground") === "on",
+    eetPlayground: env !== "production",
     eetAutoSend: formData.get("eetAutoSend") === "on",
   });
 
