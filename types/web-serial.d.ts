@@ -1,6 +1,12 @@
 interface SerialPortFilter {
   usbVendorId?: number;
   usbProductId?: number;
+  bluetoothServiceClassId?: string;
+}
+
+interface SerialPortRequestOptions {
+  filters?: SerialPortFilter[];
+  allowedBluetoothServiceClassIds?: string[];
 }
 
 interface SerialOptions {
@@ -20,7 +26,7 @@ interface SerialPort extends EventTarget {
 }
 
 interface Serial extends EventTarget {
-  requestPort(options?: { filters?: SerialPortFilter[] }): Promise<SerialPort>;
+  requestPort(options?: SerialPortRequestOptions): Promise<SerialPort>;
   getPorts(): Promise<SerialPort[]>;
 }
 

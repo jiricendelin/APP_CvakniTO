@@ -23,6 +23,7 @@ import {
   attachBleWriterForPrint,
   attachSerialPortForPrint,
 } from "@/lib/print/receipt-printer";
+import { requestBluetoothSerialPort } from "@/lib/print/serial-request";
 import {
   isWebSerialSupported,
   openSerialPort,
@@ -92,7 +93,7 @@ export function PrintSpike() {
     }
     try {
       const prefs = loadPrinterPrefs();
-      const port = await navigator.serial!.requestPort();
+      const port = await requestBluetoothSerialPort();
       await openSerialPort(port, baudRate, prefs.flowControl);
       portRef.current = port;
       bleWriteRef.current = null;

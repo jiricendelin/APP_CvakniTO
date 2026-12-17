@@ -8,11 +8,18 @@ import {
   printTestPage,
 } from "@/lib/print/receipt-printer";
 import {
+  isChromeOnAndroid,
+  isOperaOnAndroid,
+} from "@/lib/print/browser-print";
+import {
   loadPrinterPrefs,
   savePrinterBaudRate,
   savePrinterFlowControl,
+  savePrinterTransport,
   type FlowControlMode,
+  type PrintTransport,
 } from "@/lib/print/printer-prefs";
+import { isAndroidDevice } from "@/lib/print/rawbt";
 import { isWebSerialSupported } from "@/lib/print/serial-writer";
 
 const btnClass =
@@ -20,6 +27,7 @@ const btnClass =
 
 export function PrinterSettingsPanel() {
   const [connected, setConnected] = useState(false);
+  const [transport, setTransport] = useState<PrintTransport>("rawbt");
   const [baudRate, setBaudRate] = useState(9600);
   const [flowControl, setFlowControl] = useState<FlowControlMode>("hardware");
   const [busy, setBusy] = useState(false);
@@ -27,6 +35,7 @@ export function PrinterSettingsPanel() {
 
   const refresh = useCallback(() => {
     const prefs = loadPrinterPrefs();
+    setTransport(prefs.transport);
     setBaudRate(prefs.baudRate);
     setFlowControl(prefs.flowControl);
     setConnected(isPrinterConnected());
@@ -34,6 +43,15 @@ export function PrinterSettingsPanel() {
 
   useEffect(() => {
     refresh();
+    const prefs = loadPrinterPrefs();
+    if (
+      isAndroidDevice() &&
+      prefs.transport === "webserial" &&
+      isOperaOnAndroid()
+    ) {
+      savePrinterTransport("rawbt");
+      setTransport("rawbt");
+    }
   }, [refresh]);
 
   async function handlePickPrinter() {
@@ -44,7 +62,8 @@ export function PrinterSettingsPanel() {
     refresh();
     setMessage(
       result.ok
-        ? "Tiskárna vybraná a připojená (Web Serial). Zůstane do zavření prohlížeče."
+        ? result.message ??
+            "Tiskárna vybraná (Web Serial). Platí do zavření prohlížeče."
         : result.message
     );
   }
@@ -73,113 +92,190 @@ export function PrinterSettingsPanel() {
     const result = await printTestPage();
     setBusy(false);
     refresh();
-    setMessage(result.ok ? "Testovací tisk odeslán." : result.message);
+    setMessage(
+      result.ok
+        ? result.message ?? "Testovací tisk odeslán."
+        : result.message
+    );
+  }
+
+  function onTransportChange(value: PrintTransport) {
+    setTransport(value);
+    savePrinterTransport(value);
+    refresh();
+    setMessage(
+      value === "rawbt"
+        ? "RawBT: nainstaluj app RawBT, v ní vyber RPP02N, pak Testovací tisk."
+        : "Web Serial: jen spolehlivě v Chrome na Androidu (ne v Operě)."
+    );
   }
 
   function onBaudChange(value: number) {
     setBaudRate(value);
     savePrinterBaudRate(value);
-    setMessage("Baud uložen — po změně znovu připoj tiskárnu.");
+    setMessage("Baud uložen — u Web Serial znovu připoj tiskárnu.");
   }
 
   function onFlowChange(value: FlowControlMode) {
     setFlowControl(value);
     savePrinterFlowControl(value);
-    setMessage(
-      "Flow control uložen — u RPP02N nech HW, pak znovu připoj tiskárnu."
-    );
+    setMessage("Flow control uložen — u RPP02N nech HW.");
   }
 
-  if (!isWebSerialSupported()) {
-    return (
-      <p className="text-sm text-destructive">
-        Web Serial tady není — otevři CvakniTO v Chrome na Androidu přes HTTPS.
-      </p>
-    );
-  }
+  const webSerialOk = isWebSerialSupported();
 
   return (
     <div className="mx-auto w-full max-w-lg space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Postup jako v Elementary POS: nejdřív spáruj <strong>RPP02N</strong> v
-        systémovém Bluetooth (PIN <strong>0000</strong>), pak tady vyber
-        tiskárnu. Účtenku pak tiskne pokladna nebo detail účtenky. Text tiskneme
-        jako rastr (diakritika i při code page CP437 na tiskárně).
-      </p>
+      {isOperaOnAndroid() ? (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          Používáš <strong>Operu</strong> — Web Serial s Bluetooth (RPP02N) v ní
+          prakticky nejde (prázdný dialog). Pro CvakniTO na Androidu zvol níže{" "}
+          <strong>RawBT</strong>, nebo otevři stránku v <strong>Chrome</strong>.
+        </div>
+      ) : null}
 
-      <p className="text-sm">
-        Stav:{" "}
-        <span className={connected ? "text-green-700" : "text-muted-foreground"}>
-          {connected ? "připojeno v tomto okně prohlížeče" : "nepřipojeno"}
-        </span>
-      </p>
-
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <label className="block space-y-1">
-          <span className="text-xs font-medium">Baud</span>
-          <select
-            className="w-full rounded-md border border-input bg-background px-2 py-2"
-            value={baudRate}
-            disabled={busy}
-            onChange={(e) => onBaudChange(Number(e.target.value))}
-          >
-            <option value={9600}>9600 (RPP02N)</option>
-            <option value={115200}>115200</option>
-          </select>
+      <fieldset className="space-y-2 text-sm">
+        <legend className="font-medium">Způsob tisku</legend>
+        <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
+          <input
+            type="radio"
+            name="printTransport"
+            checked={transport === "rawbt"}
+            onChange={() => onTransportChange("rawbt")}
+          />
+          <span>
+            RawBT (doporučeno Opera / RPP02N)
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Bezplatná app z Play Store — tisk přes Bluetooth Classic jako
+              Elementary. Tiskárnu vybereš v RawBT.
+            </span>
+          </span>
         </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-medium">Flow control</span>
-          <select
-            className="w-full rounded-md border border-input bg-background px-2 py-2"
-            value={flowControl}
-            disabled={busy}
-            onChange={(e) =>
-              onFlowChange(e.target.value as FlowControlMode)
-            }
-          >
-            <option value="hardware">HW (RPP02N)</option>
-            <option value="none">Žádný</option>
-          </select>
+        <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
+          <input
+            type="radio"
+            name="printTransport"
+            checked={transport === "webserial"}
+            onChange={() => onTransportChange("webserial")}
+          />
+          <span>
+            Web Serial (Chrome Android)
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Vyber tiskárnu v dialogu prohlížeče. V Chrome 140+; v Operě
+              nefunguje.
+            </span>
+          </span>
         </label>
-      </div>
+      </fieldset>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button
-          type="button"
-          className={`${btnClass} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
-          disabled={busy}
-          onClick={handlePickPrinter}
-        >
-          Vybrat tiskárnu
-        </button>
-        <button
-          type="button"
-          className={btnClass}
-          disabled={busy}
-          onClick={handleTestPrint}
-        >
-          Testovací tisk
-        </button>
-        <button
-          type="button"
-          className={btnClass}
-          disabled={busy}
-          onClick={handleReconnect}
-        >
-          Znovu připojit
-        </button>
-        <button
-          type="button"
-          className={btnClass}
-          disabled={busy}
-          onClick={handleDisconnect}
-        >
-          Odpojit
-        </button>
-      </div>
+      {transport === "rawbt" ? (
+        <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
+          <li>
+            Nainstaluj{" "}
+            <a
+              className="underline"
+              href="https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter"
+              target="_blank"
+              rel="noreferrer"
+            >
+              RawBT
+            </a>
+            .
+          </li>
+          <li>V RawBT spáruj a vyber tiskárnu <strong>RPP02N</strong> (PIN 0000).</li>
+          <li>Tady klepni <strong>Testovací tisk</strong> — přepne do RawBT a vytiskne.</li>
+        </ol>
+      ) : (
+        <>
+          {!webSerialOk ? (
+            <p className="text-sm text-destructive">
+              Web Serial v tomto prohlížeči není — použij RawBT nebo Chrome.
+            </p>
+          ) : null}
+          {isChromeOnAndroid() ? null : (
+            <p className="text-xs text-muted-foreground">
+              Pokud dialog neukáže RPP02N, zkus Chrome místo jiného prohlížeče.
+            </p>
+          )}
+          <p className="text-sm">
+            Stav Web Serial:{" "}
+            <span
+              className={
+                connected ? "text-green-700" : "text-muted-foreground"
+              }
+            >
+              {connected ? "připojeno" : "nepřipojeno"}
+            </span>
+          </p>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium">Baud</span>
+              <select
+                className="w-full rounded-md border border-input bg-background px-2 py-2"
+                value={baudRate}
+                disabled={busy}
+                onChange={(e) => onBaudChange(Number(e.target.value))}
+              >
+                <option value={9600}>9600 (RPP02N)</option>
+                <option value={115200}>115200</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium">Flow control</span>
+              <select
+                className="w-full rounded-md border border-input bg-background px-2 py-2"
+                value={flowControl}
+                disabled={busy}
+                onChange={(e) =>
+                  onFlowChange(e.target.value as FlowControlMode)
+                }
+              >
+                <option value="hardware">HW (RPP02N)</option>
+                <option value="none">Žádný</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              className={`${btnClass} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
+              disabled={busy || !webSerialOk}
+              onClick={handlePickPrinter}
+            >
+              Vybrat tiskárnu
+            </button>
+            <button
+              type="button"
+              className={btnClass}
+              disabled={busy}
+              onClick={handleReconnect}
+            >
+              Znovu připojit
+            </button>
+            <button
+              type="button"
+              className={btnClass}
+              disabled={busy}
+              onClick={handleDisconnect}
+            >
+              Odpojit
+            </button>
+          </div>
+        </>
+      )}
+
+      <button
+        type="button"
+        className={`${btnClass} w-full sm:w-auto`}
+        disabled={busy}
+        onClick={handleTestPrint}
+      >
+        Testovací tisk
+      </button>
 
       <p className="text-xs text-muted-foreground">
-        Pokročilé testy (CP852, QR):{" "}
+        Blikající kontrolka = tiskárna ztratila BT spojení (timeout). Vypni/zapni
+        napájení, v RawBT nebo Elementary znovu připoj. Pokročilé:{" "}
         <a href="/dev/print" className="underline">
           /dev/print
         </a>

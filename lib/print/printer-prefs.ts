@@ -1,13 +1,17 @@
 export type QrPrintMode = "qr-native" | "qr-raster";
 export type FlowControlMode = "none" | "hardware";
+/** webserial = Chrome Web Serial; rawbt = app RawBT (doporučeno RPP02N / Android). */
+export type PrintTransport = "webserial" | "rawbt";
 
 const BAUD_KEY = "cvaknito.printer.baudRate";
 const FLOW_KEY = "cvaknito.printer.flowControl";
+const TRANSPORT_KEY = "cvaknito.printer.transport";
 const SPIKE_CHOICE_KEY = "cvaknito.printSpikeChoice";
 
 export type PrinterPrefs = {
   baudRate: number;
   flowControl: FlowControlMode;
+  transport: PrintTransport;
   qrMode: QrPrintMode;
 };
 
@@ -31,6 +35,17 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
+  let transport: PrintTransport =
+    typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
+      ? "rawbt"
+      : "webserial";
+  try {
+    const t = localStorage.getItem(TRANSPORT_KEY);
+    if (t === "webserial" || t === "rawbt") transport = t;
+  } catch {
+    /* ignore */
+  }
+
   let qrMode: QrPrintMode = "qr-raster";
   try {
     const spike = localStorage.getItem(SPIKE_CHOICE_KEY);
@@ -39,7 +54,15 @@ export function loadPrinterPrefs(): PrinterPrefs {
     /* ignore */
   }
 
-  return { baudRate, flowControl, qrMode };
+  return { baudRate, flowControl, transport, qrMode };
+}
+
+export function savePrinterTransport(transport: PrintTransport): void {
+  try {
+    localStorage.setItem(TRANSPORT_KEY, transport);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function savePrinterFlowControl(flowControl: FlowControlMode): void {

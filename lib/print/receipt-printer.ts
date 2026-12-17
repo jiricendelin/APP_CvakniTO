@@ -2,7 +2,10 @@
 
 import type { ReceiptPrintPayload } from "@/lib/receipt-template/render-print";
 import { buildReceiptPrintJob } from "./build-receipt-job";
+import { isAndroidDevice } from "./browser-print";
 import { loadPrinterPrefs } from "./printer-prefs";
+import { sendEscPosViaRawBt } from "./rawbt";
+import { requestBluetoothSerialPort } from "./serial-request";
 import { buildTestPrintJob } from "./test-print-job";
 import {
   isWebSerialSupported,
@@ -16,8 +19,12 @@ let serialPort: SerialPort | null = null;
 let bleWrite: BleWriter | null = null;
 
 export type ReceiptPrintResult =
-  | { ok: true }
+  | { ok: true; message?: string }
   | { ok: false; message: string; needsConnect?: boolean };
+
+function usesRawBt(): boolean {
+  return loadPrinterPrefs().transport === "rawbt";
+}
 
 function formatSerialConnectError(e: unknown): string {
   const raw = e instanceof Error ? e.message : "Připojení tiskárny se nepodařilo.";
@@ -29,26 +36,42 @@ function formatSerialConnectError(e: unknown): string {
   ) {
     return (
       "Tiskárnu jsi nevybral v dialogu (nebo je prázdný seznam). " +
-      "Nejdřív ji spáruj v Bluetooth telefonu (RPP02N / PIN 0000), pak Nastavení → " +
-      "Tiskárna → Vybrat tiskárnu a v dialogu klepni na zařízení."
+      "V Operě na Androidu Web Serial často nefunguje — v Nastavení → Tiskárna zvol " +
+      "„RawBT“ a nainstaluj aplikaci RawBT (jako u jiných pokladen), nebo otevři CvakniTO v Chrome."
     );
   }
   if (lower.includes("must be handling a user gesture")) {
-    return "Klepnout znovu na „Připojit tiskárnu“ — prohlížeč vyžaduje přímé klepnutí.";
+    return "Klepnout znovu na tlačítko — prohlížeč vyžaduje přímé klepnutí.";
   }
   return raw;
 }
 
 export function isPrinterConnected(): boolean {
+  if (usesRawBt()) return isAndroidDevice();
   return serialPort !== null || bleWrite !== null;
 }
 
 export async function connectReceiptPrinter(): Promise<ReceiptPrintResult> {
+  if (usesRawBt()) {
+    if (!isAndroidDevice()) {
+      return {
+        ok: false,
+        message: "RawBT funguje jen na Androidu.",
+        needsConnect: true,
+      };
+    }
+    return {
+      ok: true,
+      message:
+        "Režim RawBT — tiskárnu spáruješ v aplikaci RawBT, tady není co připojovat.",
+    };
+  }
+
   if (!isWebSerialSupported()) {
     return {
       ok: false,
       message:
-        "Tiskárnu tu neumím otevřít — v Chrome na Androidu (HTTPS) zvol Web Serial.",
+        "Web Serial tady není. Na Androidu zvol RawBT v nastavení tiskárny, nebo použij Chrome.",
       needsConnect: true,
     };
   }
@@ -62,7 +85,7 @@ export async function connectReceiptPrinter(): Promise<ReceiptPrintResult> {
       bleWrite = null;
       return { ok: true };
     }
-    const port = await navigator.serial!.requestPort();
+    const port = await requestBluetoothSerialPort();
     await openSerialPort(port, prefs.baudRate, prefs.flowControl);
     serialPort = port;
     bleWrite = null;
@@ -91,12 +114,38 @@ async function writeBytes(data: Uint8Array): Promise<void> {
 export async function printReceiptPayload(
   payload: ReceiptPrintPayload
 ): Promise<ReceiptPrintResult> {
+  const prefs = loadPrinterPrefs();
+
+  if (prefs.transport === "rawbt") {
+    if (!isAndroidDevice()) {
+      return {
+        ok: false,
+        message: "RawBT je jen pro Android. Zvol Web Serial na desktopu.",
+      };
+    }
+    try {
+      const job = await buildReceiptPrintJob(payload, prefs);
+      sendEscPosViaRawBt(job);
+      return {
+        ok: true,
+        message: "Účtenka odeslána do RawBT — potvrď tisk v aplikaci.",
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        message:
+          e instanceof Error ? e.message : "Tisk přes RawBT se nepodařil spustit.",
+      };
+    }
+  }
+
   if (!isPrinterConnected()) {
     const connected = await connectReceiptPrinter();
     if (!connected.ok) {
       return {
         ok: false,
         message:
+          connected.message ||
           "Tiskárna není připojená. Účtenka je uložená — vytisknete ji z detailu po připojení.",
         needsConnect: true,
       };
@@ -104,7 +153,6 @@ export async function printReceiptPayload(
   }
 
   try {
-    const prefs = loadPrinterPrefs();
     const job = await buildReceiptPrintJob(payload, prefs);
     await writeBytes(job);
     return { ok: true };
@@ -124,7 +172,6 @@ export async function printReceiptPayload(
   }
 }
 
-/** Pro spike / ruční Bluetooth — sdílený stav s receipt tiskem. */
 export function attachSerialPortForPrint(port: SerialPort | null): void {
   serialPort = port;
   if (port) bleWrite = null;
@@ -135,19 +182,21 @@ export function attachBleWriterForPrint(writer: BleWriter | null): void {
   if (writer) serialPort = null;
 }
 
-/** Vždy otevře dialog výběru portu (jako Elementary „vybrat tiskárnu“). */
 export async function pickAndConnectReceiptPrinter(): Promise<ReceiptPrintResult> {
+  if (usesRawBt()) {
+    return connectReceiptPrinter();
+  }
   if (!isWebSerialSupported()) {
     return {
       ok: false,
       message:
-        "Web Serial není k dispozici — Chrome na Androidu (HTTPS), např. 138+.",
+        "Web Serial není k dispozici — Chrome na Androidu, nebo zvol RawBT.",
       needsConnect: true,
     };
   }
   try {
     const prefs = loadPrinterPrefs();
-    const port = await navigator.serial!.requestPort();
+    const port = await requestBluetoothSerialPort();
     await openSerialPort(port, prefs.baudRate, prefs.flowControl);
     serialPort = port;
     bleWrite = null;
@@ -174,6 +223,26 @@ export async function disconnectReceiptPrinter(): Promise<void> {
 }
 
 export async function printTestPage(): Promise<ReceiptPrintResult> {
+  const prefs = loadPrinterPrefs();
+
+  if (prefs.transport === "rawbt") {
+    if (!isAndroidDevice()) {
+      return { ok: false, message: "RawBT je jen pro Android." };
+    }
+    try {
+      sendEscPosViaRawBt(buildTestPrintJob());
+      return {
+        ok: true,
+        message: "Test odeslán do RawBT.",
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        message: e instanceof Error ? e.message : "RawBT test selhal.",
+      };
+    }
+  }
+
   if (!isPrinterConnected()) {
     const connected = await connectReceiptPrinter();
     if (!connected.ok) return connected;
