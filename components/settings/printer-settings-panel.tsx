@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { renderSampleReceiptPrintPayload } from "@/lib/receipt-template/render-print";
+import type { TenantSettings } from "@/lib/settings/schema";
 import {
   disconnectReceiptPrinter,
   isPrinterConnected,
@@ -31,7 +33,15 @@ import { isWebSerialSupported } from "@/lib/print/serial-writer";
 const btnClass =
   "inline-flex justify-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60";
 
-export function PrinterSettingsPanel() {
+export function PrinterSettingsPanel({
+  settings,
+}: {
+  settings: TenantSettings;
+}) {
+  const samplePrintPayload = useMemo(
+    () => renderSampleReceiptPrintPayload(settings),
+    [settings]
+  );
   const [connected, setConnected] = useState(false);
   const [transport, setTransport] = useState<PrintTransport>("rawbt");
   const [baudRate, setBaudRate] = useState(9600);
@@ -100,9 +110,15 @@ export function PrinterSettingsPanel() {
   }
 
   async function handleTestPrint() {
+    if (!samplePrintPayload) {
+      setMessage(
+        "Šablona účtenky není platná — oprav ji v záložce Šablona účtenky."
+      );
+      return;
+    }
     setBusy(true);
     setMessage(null);
-    const result = await printTestPage();
+    const result = await printTestPage(samplePrintPayload);
     setBusy(false);
     refresh();
     setMessage(
@@ -386,7 +402,7 @@ export function PrinterSettingsPanel() {
         disabled={busy}
         onClick={handleTestPrint}
       >
-        Testovací tisk
+        Testovací tisk (vzorová účtenka s QR)
       </button>
 
       <p className="text-xs text-muted-foreground">

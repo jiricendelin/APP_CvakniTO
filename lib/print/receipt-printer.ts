@@ -9,7 +9,6 @@ import {
   requestAnySerialPort,
   requestBluetoothSerialPort,
 } from "./serial-request";
-import { buildTestPrintJob } from "./test-print-job";
 import {
   isWebSerialSupported,
   openSerialPort,
@@ -245,34 +244,30 @@ export async function disconnectReceiptPrinter(): Promise<void> {
   bleWrite = null;
 }
 
-export async function printTestPage(): Promise<ReceiptPrintResult> {
+export async function printTestPage(
+  payload: ReceiptPrintPayload
+): Promise<ReceiptPrintResult> {
   const prefs = loadPrinterPrefs();
 
-  if (prefs.transport === "rawbt") {
-    if (!isAndroidDevice()) {
-      return { ok: false, message: "RawBT je jen pro Android." };
-    }
-    try {
-      sendEscPosViaRawBt(buildTestPrintJob());
+  try {
+    const job = await buildReceiptPrintJob(payload, prefs);
+    if (prefs.transport === "rawbt") {
+      if (!isAndroidDevice()) {
+        return { ok: false, message: "RawBT je jen pro Android." };
+      }
+      sendEscPosViaRawBt(job);
       return {
         ok: true,
-        message: "Test odeslán do RawBT.",
-      };
-    } catch (e) {
-      return {
-        ok: false,
-        message: e instanceof Error ? e.message : "RawBT test selhal.",
+        message: "Vzorová účtenka (s QR) odeslána do RawBT.",
       };
     }
-  }
 
-  if (!isPrinterConnected()) {
-    const connected = await connectReceiptPrinter();
-    if (!connected.ok) return connected;
-  }
-  try {
-    await writeBytes(buildTestPrintJob());
-    return { ok: true };
+    if (!isPrinterConnected()) {
+      const connected = await connectReceiptPrinter();
+      if (!connected.ok) return connected;
+    }
+    await writeBytes(job);
+    return { ok: true, message: "Vzorová účtenka (s QR) vytištěna." };
   } catch (e) {
     return {
       ok: false,

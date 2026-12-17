@@ -118,8 +118,8 @@ export function ReceiptTemplateEditor({
             />
           </label>
           <p className="text-xs text-muted-foreground">
-            Po vytištění textu a QR se posune papír o zadané mm, aby šla účtenka
-            utrhnout mimo spodní řádky. Cca{" "}
+            Po vytištění celého obsahu včetně QR kódu se posune papír o zadané
+            mm, aby šla účtenka utrhnout mimo spodní řádky. Cca{" "}
             <span className="tabular-nums">{thermalMmToApproxLines(tailMm)}</span>{" "}
             řádků při 58 mm tiskárně (orientačně).
           </p>

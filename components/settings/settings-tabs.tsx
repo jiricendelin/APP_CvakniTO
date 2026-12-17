@@ -97,7 +97,7 @@ export function SettingsTabs({
       </TabsContent>
 
       <TabsContent value="tiskarna">
-        <PrinterSettingsPanel />
+        <PrinterSettingsPanel settings={settings} />
       </TabsContent>
 
       <TabsContent value="ucet">

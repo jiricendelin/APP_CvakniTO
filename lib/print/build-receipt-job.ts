@@ -30,7 +30,7 @@ export async function buildReceiptPrintJob(
   ];
 
   if (payload.qrSpayd) {
-    parts.push(escposFeed(2));
+    parts.push(escposFeed(1));
     if (prefs.qrMode === "qr-native") {
       parts.push(escposQrNative(payload.qrSpayd));
     } else {

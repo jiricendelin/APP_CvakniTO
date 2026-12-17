@@ -42,7 +42,7 @@ export function buildSampleReceiptContext(
     totalCents,
     items: [
       {
-        name: "Masáž 60 min",
+        name: "Služba 60 min",
         quantity: 1,
         priceCents: 80_000,
         lineTotalCents: 80_000,

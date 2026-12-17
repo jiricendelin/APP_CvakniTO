@@ -5,6 +5,7 @@ import {
   type ReceiptForTemplate,
 } from "./build-context";
 import { renderReceiptTemplate } from "./render";
+import { getSampleReceiptForPrint } from "./sample-receipt";
 
 export type ReceiptPrintPayload = {
   text: string;
@@ -26,4 +27,11 @@ export function renderReceiptPrintPayload(
     qrSpayd: context.qrSpayd,
     tailFeedMm: settings.receiptPrintTailMm ?? 15,
   };
+}
+
+/** Ukázková účtenka podle uložené šablony — testovací tisk v nastavení tiskárny. */
+export function renderSampleReceiptPrintPayload(
+  settings: TenantSettings
+): ReceiptPrintPayload | null {
+  return renderReceiptPrintPayload(settings, getSampleReceiptForPrint());
 }

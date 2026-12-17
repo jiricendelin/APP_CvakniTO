@@ -14,9 +14,6 @@ IČO {{companyIco}}  DIČ {{companyDic}}
 CELKEM {{formatCzk totalCents}}
 Platba: {{paymentLabel}}
 VS: {{variableSymbol}}
-{{#if qrSpayd}}
-[QR platba]
-{{/if}}
 EET: {{eetStatusLabel}}
 {{#if eetFik}}FIK: {{eetFik}}
 {{/if}}{{#if eetBkp}}BKP: {{eetBkp}}
