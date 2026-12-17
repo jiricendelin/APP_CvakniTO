@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
+  probeEetConnectionAction,
   removeEetCertAction,
   updateEetConfigAction,
   uploadEetCertAction,
@@ -51,6 +52,10 @@ export function EetSettingsForm({
     EetSettingsFormState,
     FormData
   >(removeEetCertAction, {});
+  const [probeState, probeAction] = useActionState<
+    EetSettingsFormState,
+    FormData
+  >(probeEetConnectionAction, {});
 
   const [environment, setEnvironment] = useState<"playground" | "production">(
     settings.eetPlayground === false ? "production" : "playground"
@@ -176,6 +181,28 @@ export function EetSettingsForm({
         </div>
         <SubmitButton label="Uložit nastavení EET" pendingLabel="Ukládám…" />
       </form>
+
+      <section className="space-y-3 rounded-lg border border-dashed border-border p-4">
+        <h2 className="text-sm font-medium">Spojení se serverem GFŘ</h2>
+        <p className="text-xs text-muted-foreground">
+          Testuje jen HTTPS z VPS (bez odeslání tržby). Ostrý provoz z Hetzneru
+          často padá na TLS — pak nastav v Coolify env{" "}
+          <span className="font-mono">EET_HTTPS_PROXY</span> nebo požádej FS o
+          whitelist IP <span className="font-mono">178.105.182.205</span>.
+        </p>
+        <form action={probeAction}>
+          <CsrfField token={csrf} />
+          <SubmitButton
+            label="Otestovat spojení EET"
+            pendingLabel="Testuji…"
+          />
+        </form>
+        {probeState.probeMessage ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {probeState.probeMessage}
+          </p>
+        ) : null}
+      </section>
 
       <section className="space-y-3 rounded-lg border border-border p-4">
         <h2 className="text-sm font-medium">Certifikát (.p12)</h2>

@@ -11,6 +11,8 @@ import {
   getTenantCertPath,
   tenantCertExists,
 } from "@/lib/eet/cert-path";
+import { eetProxyConfigured } from "@/lib/eet/eet-fetch";
+import { probeEetEndpoint } from "@/lib/eet/probe-reachability";
 import { eetConfigFormSchema } from "@/lib/eet/settings-schema";
 import {
   getTenantSettings,
@@ -21,6 +23,7 @@ export type EetSettingsFormState = {
   error?: string;
   success?: boolean;
   certUploaded?: boolean;
+  probeMessage?: string;
 };
 
 export async function updateEetConfigAction(
@@ -137,4 +140,36 @@ export async function removeEetCertAction(
 
   revalidatePath("/settings");
   return { success: true };
+}
+
+export async function probeEetConnectionAction(
+  _prev: EetSettingsFormState,
+  formData: FormData
+): Promise<EetSettingsFormState> {
+  try {
+    await assertCsrf(formData);
+  } catch {
+    return { error: "Neplatný CSRF token. Obnovte stránku." };
+  }
+
+  const tenantId = await getTenantId();
+  const settings = await getTenantSettings(tenantId);
+  const production = settings.eetPlayground === false;
+
+  const result = await probeEetEndpoint(production);
+  const proxyNote = eetProxyConfigured()
+    ? " (přes proxy)"
+    : " (bez proxy)";
+
+  if (result.ok) {
+    return {
+      probeMessage: `Spojení OK${proxyNote}: HTTP ${result.httpStatus} — ${
+        production ? "ostrý" : "playground"
+      } endpoint.`,
+    };
+  }
+
+  return {
+    probeMessage: `Spojení selhalo${proxyNote}: ${result.error}`,
+  };
 }

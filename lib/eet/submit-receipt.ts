@@ -19,6 +19,7 @@ import {
   EET_PRODUCTION_ENDPOINT,
   getEetResponseVerifier,
 } from "@/lib/eet/response-verifier";
+import { createEetFetch } from "@/lib/eet/eet-fetch";
 import { formatEetError, formatEetRejected } from "@/lib/eet/errors";
 import type { EetSettings } from "@/lib/eet/settings-schema";
 
@@ -127,6 +128,7 @@ export async function submitReceiptToEet(
     return { ok: false, error: formatEetError(e) };
   }
 
+  const eetFetch = createEetFetch();
   const client = createEetClient({
     endpoint: usePlayground
       ? EetEndpoint.playground
@@ -134,6 +136,7 @@ export async function submitReceiptToEet(
     signer,
     responseSignatureVerifier: responseVerifier,
     timeoutMs: 45_000,
+    ...(eetFetch ? { fetch: eetFetch } : {}),
   });
 
   const submitOptions: { firstSubmission: boolean; uuid?: Uuid } = {

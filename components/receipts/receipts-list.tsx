@@ -12,6 +12,7 @@ import {
 import type { ReceiptListFilters } from "@/lib/receipts/list-filters";
 import { formatPragueDateTime } from "@/lib/time/format-prague";
 import { isPaymentType } from "@/lib/receipts/payment-type";
+import { eetStatusLabel } from "@/lib/receipts/eet-status";
 
 export type ReceiptListRow = {
   id: string;
@@ -142,7 +143,9 @@ export function ReceiptsList({
                     {isPaymentType(r.paymentType)
                       ? PAYMENT_TYPE_LABELS[r.paymentType]
                       : r.paymentType}
-                    {r.eetStatus !== "neodeslano" ? " · EET odesláno" : ""}
+                    {r.eetStatus !== "neodeslano"
+                      ? ` · ${eetStatusLabel(r.eetStatus)}`
+                      : ""}
                   </p>
                 </div>
                 <span className="shrink-0 text-sm font-medium tabular-nums">

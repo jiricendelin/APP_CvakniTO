@@ -1,6 +1,6 @@
 # CvakniTO — HANDOFF (stav MVP)
 
-**Verze aplikace:** `1.40` (`lib/version.ts`)  
+**Verze aplikace:** `1.42` (`lib/version.ts`)  
 **Repo:** `https://github.com/jiricendelin/APP_CvakniTO`  
 **Produkce:** `https://cvaknito.cendelin.cz`  
 **Zdroj řezů:** `source/rezy.md` · **Zadání:** `source/zadani.md`
@@ -70,6 +70,7 @@ Kromě už nastavených (`DATABASE_URL`, `SESSION_SECRET`, SMTP v DB, …):
 | `EET_DATA_DIR` | Např. `/data/eet` — uložiště `.p12` mimo webroot |
 | `EET_PLAYGROUND_RESPONSE_CERT_B64` | **Volitelné.** Přísný pin leaf certifikátu odpovědi playgroundu (DER base64). Bez něj aplikace ověřuje přes vydavatele I.CA Public CA/RSA 06/2022 (`lib/eet/certs/…`). Alternativa: `EET_PLAYGROUND_RESPONSE_CERT_PATH`. |
 | `EET_PRODUCTION_RESPONSE_CERT_B64` | **Volitelné.** Stejný pin pro produkční leaf. Bez něj stejná I.CA důvěra. Alternativa: `EET_PRODUCTION_RESPONSE_CERT_PATH`. |
+| `EET_HTTPS_PROXY` | **Volitelné.** Odchozí HTTPS proxy jen pro SOAP na GFŘ (`http://…` nebo `https://…`). Potřeba, pokud `trzbyeet.gov.cz` z IP VPS (Hetzner) resetuje TLS — egress s českou IP nebo whitelist u FS. |
 
 ### 2. Coolify — volume EET
 
@@ -108,6 +109,7 @@ Terminologie v UI odpovídá specifikaci FS:
 3. V detailu účtenky **Odeslat do EET**, případně zapnout **automaticky po zaplacení**.
 4. **Playground** (výchozí): `https://pg.trzbyeet.gov.cz/…` — testovací POK není platná evidence.
 5. **Produkce** (vypnout Playground v nastavení): `https://trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4` + produkční pokladní `.p12`.
+6. **Dostupnost z VPS:** playground z Hetzneru obvykle jde; ostrý endpoint může TLS resetovat (ověřeno z `178.105.182.205`). V nastavení EET tlačítko „Otestovat spojení“; řešení: whitelist IP u GFŘ nebo `EET_HTTPS_PROXY`.
 
 ### 6. Fyzický tisk (R6 / R15)
 

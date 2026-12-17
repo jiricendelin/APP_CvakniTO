@@ -5,9 +5,13 @@ export function formatEetError(error: unknown): string {
     return `Neplatná data pro EET: ${error.message}`;
   }
   if (isEetError(error, "EetNetworkError")) {
+    const rawCause = (error as { cause?: unknown }).cause;
+    const cause =
+      rawCause instanceof Error ? ` (${rawCause.message})` : "";
     return (
-      "EET: server aplikace se nedostal na trzbyeet.gov.cz (síť/TLS z VPS). " +
-      "Internet v mobilu na to nemá vliv — kontaktujte GFŘ až po testu z kontejneru na serveru."
+      "EET: z VPS nejde navázat HTTPS na Finančák (často reset TLS z cloud IP Hetzneru). " +
+      "Řešení: whitelist IP u GFŘ, nebo env EET_HTTPS_PROXY na egress s českou IP." +
+      cause
     );
   }
   if (isEetError(error, "EetTimeoutError")) {
