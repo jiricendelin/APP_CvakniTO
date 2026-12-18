@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { X509Certificate, createPublicKey } from "node:crypto";
+import { X509Certificate } from "node:crypto";
 import path from "node:path";
 import {
   createCryptoKeyResponseSignatureVerifier,
@@ -55,8 +55,8 @@ async function loadOptionalLeafCertDer(options: {
 
 function spkiFromCertificateDer(der: Uint8Array): Uint8Array {
   const cert = new X509Certificate(Buffer.from(der));
-  const key = createPublicKey(cert.publicKey);
-  return new Uint8Array(key.export({ type: "spki", format: "der" }));
+  // Node 22: createPublicKey(cert.publicKey) padá — klíč už je public KeyObject.
+  return new Uint8Array(cert.publicKey.export({ type: "spki", format: "der" }));
 }
 
 /**
